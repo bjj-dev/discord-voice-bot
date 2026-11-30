@@ -1,15 +1,22 @@
 {
-  "name": "discord-bot",
-  "version": "1.0.0",
-  "main": "index.js",
-  "scripts": {
-    "start": "node index.js"
-  },
+  "name": "discord-voice-bot",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.12.0"
   },
-  "dependencies": {
-    "discord.js": "^14.11.0",
-    "express": "^4.18.2"
+  "scripts": {
+    "start": "wrangler dev",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "build": "wrangler deploy --dry-run",
+    "test": "node --test",
+    "test:runtime": "npm run build -- --outdir .wrangler/build && node scripts/smoke-runtime.js",
+    "commands": "node --env-file=.dev.vars scripts/register-commands.js"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261127.1-beta",
+    "wrangler": "4.169.1"
   }
 }
