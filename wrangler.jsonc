@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "discord-voice-bot",
+  "main": "index.js",
+  "compatibility_date": "2026-11-30",
+  "durable_objects": { "bindings": [{ "name": "VOICE_BOT", "class_name": "VoiceBot" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VoiceBot"] }],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": { "TEXT_CHANNEL_ID": "1313443293153067018", "KAKAO_ENABLED": "false" },
+  "observability": { "enabled": true }
+}
