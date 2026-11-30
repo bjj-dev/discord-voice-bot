@@ -1,5 +1,5 @@
 import { parseKoreanTime, koreanTime, escapeMarkdown, isManager } from './time.js';
-import { customMentions, randomMessages } from './greetings.js';
+import { customMentions, chooseGreeting } from './greetings.js';
 
 const noMentions = { parse: [] };
 const reply = (content) => ({ type: 4, data: { content, flags: 64, allowed_mentions: noMentions } });
@@ -43,14 +43,14 @@ export class BotService {
       const name = data.member?.nick || data.member?.user?.global_name || data.member?.user?.username || data.user_id;
       const channels = this.store.get('channels', {});
       const target = channels[after || before] || '음성방';
-      const greeting = this.store.get(`greeting:${data.user_id}`, customMentions[data.user_id]) ??
-        randomMessages[Math.floor(Math.random() * randomMessages.length)];
+      const greeting = kind === 'join' ? chooseGreeting(
+        this.store.get(`greeting:${data.user_id}`, customMentions[data.user_id]), last.greeting) : last.greeting;
       let plain;
       if (kind === 'join') plain = `📢 ${name}님이 [${target}] 채널에 입장했습니다!\n${greeting}`;
       else if (kind === 'leave') plain = `👋 ${name}님이 [${target}] 채널에서 나갔습니다.`;
       else plain = `🔀 ${name}님이 [${channels[before] || '음성방'}] → [${target}] 채널로 이동했습니다.`;
       this.queue(`voice:${eventId}`, escapeMarkdown(plain), config.channel, now, { plain });
-      this.store.put(`last:${data.user_id}`, { ...last, [kind]: now });
+      this.store.put(`last:${data.user_id}`, { ...last, [kind]: now, greeting });
     }
     this.store.setVoice(data.user_id, after);
   }

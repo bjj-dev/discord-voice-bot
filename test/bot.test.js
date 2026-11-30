@@ -8,6 +8,7 @@ import { processJobs, deliver, nonceFor } from '../src/transport.js';
 import { parseKoreanTime } from '../src/time.js';
 import worker, { verifyDiscord } from '../src/worker.js';
 import { commands } from '../src/commands.js';
+import { chooseGreeting, randomMessages, customMentions } from '../src/greetings.js';
 
 const now = Date.parse('2026-11-30T11:00:00Z'); // 20:00 KST
 const env = { DISCORD_GUILD_ID: '100', TEXT_CHANNEL_ID: '200', BOT_TOKEN: 'test-token', DISCORD_APPLICATION_ID: '300' };
@@ -103,6 +104,31 @@ test('initial members, mute changes and repeated packets do not produce false jo
   voice(service, null, '2'); voice(service, '400', '3'); voice(service, '400', '3');
   assert.equal(store.rows('SELECT * FROM jobs').length, 1);
 });
+test('greeting pools exclude the previous message while explicit personal text stays fixed', () => {
+  assert.equal(randomMessages.length, 60);
+  assert.equal(new Set(randomMessages).size, 60);
+  assert.notEqual(chooseGreeting(null, randomMessages[0], () => 0), randomMessages[0]);
+  const personal = customMentions['349680428723994624'];
+  assert.equal(chooseGreeting(personal, personal[0], () => 0), personal[1]);
+  assert.equal(chooseGreeting('직접 지정한 멘트', '직접 지정한 멘트'), '직접 지정한 멘트');
+});
+
+test('the last join greeting survives reconstruction, departures and rejected duplicate joins', () => {
+  const { store, service } = setup(); baseline(service);
+  voice(service, '400', 'first');
+  const first = store.get('last:1').greeting;
+  voice(service, null, 'leave');
+  const restored = new BotService(store, env);
+  voice(restored, '400', 'too-soon', now + 1000);
+  assert.equal(store.get('last:1').greeting, first);
+  voice(restored, null, 'leave-again', now + 2000);
+  voice(restored, '400', 'next', now + 31_000);
+  assert.notEqual(store.get('last:1').greeting, first);
+  const jobs = store.rows('SELECT * FROM jobs ORDER BY due');
+  assert.equal(jobs.length, 2);
+  assert.notEqual(JSON.parse(jobs[0].payload).content, JSON.parse(jobs[1].payload).content);
+});
+
 test('voice moves and departures are opt-in and cooldown is per event kind', () => {
   const { store, service } = setup(); baseline(service);
   store.put('config', { join: true, move: true, leave: true, cooldown: 30 });
