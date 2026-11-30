@@ -36,12 +36,18 @@ export class Gateway {
         resume.protocol = 'https:'; resume.search = '?v=10&encoding=json'; url = resume.toString();
       }
     }
-    const response = await this.fetcher(url, { headers: { Upgrade: 'websocket' }, signal: AbortSignal.timeout(10_000) });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10_000);
+    let response;
+    try {
+      response = await this.fetcher(url, { headers: { Upgrade: 'websocket' }, signal: controller.signal });
+    } finally { clearTimeout(timeout); }
     const socket = response.webSocket;
     if (!socket) { await response.body?.cancel(); throw new Error(`Gateway upgrade failed: HTTP ${response.status}`); }
     this.ws = socket;
     this.lastAck = this.now();
     socket.accept();
+    console.log(JSON.stringify({ event: 'gateway_connected' }));
     socket.addEventListener('message', (event) => {
       if (this.ws !== socket) return;
       this.chain = this.chain.then(async () => {
@@ -57,6 +63,7 @@ export class Gateway {
     socket.addEventListener('close', (event) => {
       if (this.ws !== socket) return;
       this.ws = null; this.ready = false; clearTimeout(this.timer);
+      console.log(JSON.stringify({ event: 'gateway_closed', code: event.code }));
       if (FATAL_CLOSE_CODES.has(event.code)) {
         this.store.put('gatewayBlocked', `Discord closed the connection: ${event.code}`);
         console.error(JSON.stringify({ event: 'gateway_blocked', code: event.code }));
@@ -77,6 +84,7 @@ export class Gateway {
     this.session = null; this.store.delete('session'); this.store.put('baselineReady', false);
   }
   disconnect(reason) {
+    console.log(JSON.stringify({ event: 'gateway_disconnect', reason }));
     clearTimeout(this.timer);
     const socket = this.ws; this.ws = null; this.ready = false;
     try { socket?.close(4000, reason); } catch { /* already closed */ }
@@ -91,6 +99,7 @@ export class Gateway {
   }
   async receive(packet) {
     if (packet.op === 10) {
+      console.log(JSON.stringify({ event: 'gateway_hello' }));
       this.heartbeatMs = packet.d.heartbeat_interval;
       if (!Number.isFinite(this.heartbeatMs) || this.heartbeatMs < 1000 || this.heartbeatMs > 120_000)
         throw new Error('Invalid heartbeat interval');
@@ -114,6 +123,7 @@ export class Gateway {
     }
     if (packet.op !== 0) return;
     if (packet.t === 'READY') {
+      console.log(JSON.stringify({ event: 'gateway_ready' }));
       this.session = { id: packet.d.session_id, resumeUrl: packet.d.resume_gateway_url, seq: packet.s, botId: packet.d.user.id };
       this.store.put('baselineReady', false);
       this.ready = true;
