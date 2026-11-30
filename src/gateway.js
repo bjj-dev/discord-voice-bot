@@ -2,7 +2,7 @@ const FATAL_CLOSE_CODES = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
 const GATEWAY = 'https://gateway.discord.gg/?v=10&encoding=json';
 
 export class Gateway {
-  constructor(store, env, dispatch, keepAlive, { fetcher = fetch, now = Date.now } = {}) {
+  constructor(store, env, dispatch, keepAlive, { fetcher = (...args) => fetch(...args), now = Date.now } = {}) {
     Object.assign(this, { store, env, dispatch, keepAlive, fetcher, now });
     this.session = store.get('session');
     this.ws = null; this.connecting = null; this.ready = false;

@@ -178,6 +178,26 @@ test('admin endpoints require a long secret and public root does not pretend the
   assert.deepEqual(await root.json(), { service: 'discord-voice-bot', health: '/health' });
   assert.equal((await worker.fetch(new Request('https://bot/admin/start', { method: 'POST' }), {})).status, 401);
 });
+test('gateway default fetch preserves the runtime receiver when stored on an instance', async () => {
+  const { store } = setup();
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  const socket = { accept() {}, addEventListener() {} };
+  globalThis.fetch = function (url, init) {
+    assert.ok(this === undefined || this === globalThis, 'runtime fetch must not receive the Gateway as this');
+    assert.match(url, /^https:\/\/gateway\.discord\.gg\//);
+    assert.equal(init.headers.Upgrade, 'websocket');
+    calls++;
+    return Promise.resolve({ webSocket: socket });
+  };
+  try {
+    const gateway = new Gateway(store, env, async () => {}, () => {});
+    await gateway.connect();
+    assert.equal(calls, 1);
+    assert.equal(gateway.ws, socket);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test('gateway IDENTIFY requests only Guilds and GuildVoiceStates, not MessageContent', async () => {
   const { store } = setup(); const sent = [];
   const gateway = new Gateway(store, env, async () => {}, () => {}, { now: () => now });
